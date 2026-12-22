@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GHOSTLINE</title>
+  <style>
+    :root { --bg:#0b0e13; --card:#141922; --text:#eef2f7; --text-muted:#9aa6b8; --steel-light:#cbd5e1; --status-in-stock:#22c55e; --error-color:#ef4444; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .wrap { max-width:1120px; margin:0 auto; padding:24px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px solid #222a38; }
+    .brand { font-weight:800; letter-spacing:0.12em; font-size:1.25rem; }
+    .btn-primary { background:#eef2f7; color:#0b0e13; border:0; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer; }
+    .btn-secondary { background:#1e2633; color:#eef2f7; border:1px solid #2e3a4e; border-radius:10px; padding:10px 14px; cursor:pointer; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; margin-top:20px; }
+    .card { background:var(--card); border:1px solid #222a38; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,0.72); display:none; align-items:center; justify-content:center; padding:16px; z-index:50; }
+    .modal.open { display:flex; }
+    .modal-card { width:100%; max-width:520px; background:var(--card); border:1px solid #2a3446; border-radius:16px; padding:20px; max-height:90vh; overflow:auto; }
+    .tabs-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .tab-btn { background:#1b2230; color:#cbd5e1; border:1px solid #2c374b; border-radius:8px; padding:8px 12px; cursor:pointer; }
+    .tab-btn.active { background:#eef2f7; color:#0b0e13; font-weight:700; }
+    .field-label { display:block; font-size:0.8rem; color:var(--text-muted); margin-bottom:4px; }
+    .field-input { width:100%; background:#0e131b; color:var(--text); border:1px solid #2b3548; border-radius:8px; padding:9px 10px; }
+    .panel-box { background:#0f141d; border:1px solid #232c3d; border-radius:12px; padding:12px; }
+    .toast { position:fixed; bottom:20px; right:20px; background:#1b2434; color:#fff; border:1px solid #35445e; padding:10px 14px; border-radius:10px; z-index:100; display:none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">GHOSTLINE</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="openAuthBtn" class="btn-primary" type="button">Войти / Регистрация</button>
+        <button id="openCartBtn" class="btn-secondary" type="button">Корзина (<span id="cartCount">0</span>)</button>
+        <button id="openAdminBtn" class="btn-secondary" type="button" style="display:none;">Админ-панель</button>
+      </div>
+    </div>
+    <div id="catalogGrid" class="grid"></div>
+  </div>
+
+  <div id="authModal" class="modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong>Аккаунт GHOSTLINE</strong>
+        <button type="button" class="btn-secondary" onclick="closeModal('authModal')">✕</button>
+      </div>
+      <div class="tabs-bar">
+        <button type="button" class="tab-btn active" data-auth-mode="phone">По телефону</button>
+        <button type="button" class="tab-btn" data-auth-mode="email">По почте</button>
+      </div>
+      <div id="authPhonePane">
+        <label class="field-label">Телефон</label>
+        <input id="loginPhone" class="field-input" placeholder="+79160111205">
+        <label class="field-label" style="margin-top:8px;">Пароль</label>
+        <input id="loginPhonePass" class="field-input" type="password">
+        <button id="loginPhoneBtn" class="btn-primary" style="width:100%;margin-top:12px;" type="button">Войти</button>
+      </div>
+      <div id="authEmailPane" style="display:none;">
+        <label class="field-label">Email</label>
+        <input id="loginEmail" class="field-input" placeholder="danisimov1205@mail.ru">
+        <label class="field-label" style="margin-top:8px;">Пароль</label>
+        <input id="loginEmailPass" class="field-input" type="password">
+        <button id="loginEmailBtn" class="btn-primary" style="width:100%;margin-top:12px;" type="button">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cartModal" class="modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong>Корзина</strong>
+        <button type="button" class="btn-secondary" onclick="closeModal('cartModal')">✕</button>
+      </div>
+      <div id="cartItems"></div>
+      <button id="checkoutBtn" class="btn-primary" style="width:100%;margin-top:12px;" type="button">Оформить заказ</button>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal">
+    <div class="modal-card" style="max-width:780px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong>Админ-панель</strong>
+        <button type="button" class="btn-secondary" onclick="closeModal('adminModal')">✕</button>
+      </div>
+      <div id="adminGate" class="panel-box" style="margin-bottom:12px;">
+        <label class="field-label">Специальный код доступа</label>
+        <div style="display:flex;gap:8px;">
+          <input id="adminCodeInput" class="field-input" type="password" placeholder="Введите код">
+          <button id="adminElevateBtn" class="btn-primary" type="button">Открыть</button>
+        </div>
+      </div>
+      <div id="adminBody" style="display:none;">
+        <p id="adminStats" style="color:var(--text-muted);"></p>
+        <h4>Актуальные заказы</h4>
+        <div id="adminActiveOrders" style="display:grid;gap:8px;"></div>
+        <h4>Завершённые заказы</h4>
+        <div id="adminCompletedOrders" style="display:grid;gap:8px;"></div>
+        <h4>Товары</h4>
+        <div id="adminProducts" style="display:grid;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentUser = null, isOwnerAccount = false, adminElevated = false, products = [], cart = [], adminOrdersCache = [];
+    const cookiesAccepted = () => true;
+    const showToast = (msg) => { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(window._tt); window._tt = setTimeout(() => t.style.display = "none", 2600); };
+    const openModal = (id) => document.getElementById(id).classList.add("open");
+    const closeModal = (id) => document.getElementById(id).classList.remove("open");
+    async function apiCall(url, method="GET", body=null) {
+      const r = await fetch(url, { method, headers: body ? {"Content-Type":"application/json"} : {}, body: body ? JSON.stringify(body) : undefined });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Ошибка запроса");
+      return d;
+    }
+    function updateAuthUI() {
+      document.getElementById("openAuthBtn").textContent = currentUser ? currentUser.name : "Войти / Регистрация";
+      document.getElementById("openAdminBtn").style.display = isOwnerAccount ? "inline-block" : "none";
+      document.getElementById("cartCount").textContent = cart.reduce((s,i)=>s+i.qty,0);
+    }
+    function renderCatalog() {
+      document.getElementById("catalogGrid").innerHTML = products.map(p => `
+        <div class="card">
+          <strong>${p.name}</strong>
+          <span style="font-size:0.82rem;color:var(--text-muted);">${p.specs}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;">
+            <strong>${Number(p.price).toLocaleString("ru-RU")} ₽</strong>
+            <button class="btn-primary" type="button" onclick="addToCart(${p.id})" ${p.inStock?"":"disabled"}>${p.inStock?"В корзину":"Нет"}</button>
+          </div>
+        </div>
+      `).join("");
+    }
+    async function addToCart(productId) {
+      if (!currentUser) return openModal("authModal");
+      const item = cart.find(i => i.productId === productId);
+      if (item) item.qty += 1; else cart.push({ productId, qty: 1 });
+      await apiCall("/api/cart", "PUT", { cart });
+      updateAuthUI(); renderCart(); showToast("Добавлено в корзину");
+    }
+    function renderCart() {
+      document.getElementById("cartItems").innerHTML = cart.length ? cart.map(i => {
+        const p = products.find(x => x.id === i.productId) || { name: "Товар", price: 0 };
+        return `<div class="panel-box" style="margin-bottom:8px;">${p.name} ×${i.qty} — ${p.price*i.qty} ₽</div>`;
+      }).join("") : "<p style='color:var(--text-muted);'>Корзина пуста</p>";
+    }
+    async function toggleOrderStatus(orderId, status) {
+      await apiCall("/api/admin/orders/status", "PUT", { orderId, status });
+      await window.loadAdminOverview();
+    }
+    window.loadAdminOverview = async function() {
+      const data = await apiCall("/api/admin/overview");
+      adminOrdersCache = data.orders || [];
+      document.getElementById("adminStats").textContent = `Пользователей: ${data.usersCount} • Заказов: ${adminOrdersCache.length}`;
+      document.getElementById("adminProducts").innerHTML = (data.products || []).map(p => `
+        <div class="panel-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>${p.name}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="pr_${p.id}" class="field-input" style="width:90px;" type="number" value="${p.price}">
+            <button class="btn-secondary" type="button" onclick="saveProd(${p.id}, ${!p.inStock})">${p.inStock?"В наличии":"Нет"}</button>
+            <button class="btn-primary" type="button" onclick="saveProd(${p.id}, ${p.inStock})">Цена</button>
+          </div>
+        </div>
+      `).join("");
+    };
+    async function saveProd(id, inStock) {
+      const price = Number(document.getElementById("pr_"+id).value);
+      await apiCall("/api/admin/products", "PUT", { id, price, inStock });
+      await syncFromServer(); await window.loadAdminOverview(); showToast("Сохранено");
+    }
+    async function syncFromServer() {
+      const d = await apiCall("/api/bootstrap");
+      products = d.products || []; currentUser = d.user; isOwnerAccount = Boolean(d.isOwner);
+      adminElevated = Boolean(d.adminElevated); cart = d.cart || [];
+      updateAuthUI(); renderCatalog(); renderCart();
+    }
+    document.getElementById("openAuthBtn").onclick = () => openModal("authModal");
+    document.getElementById("openCartBtn").onclick = () => { renderCart(); openModal("cartModal"); };
+    document.getElementById("openAdminBtn").onclick = async () => {
+      openModal("adminModal");
+      if (adminElevated) { document.getElementById("adminGate").style.display="none"; document.getElementById("adminBody").style.display="block"; await window.loadAdminOverview(); }
+    };
+    document.getElementById("adminElevateBtn").onclick = async () => {
+      await apiCall("/api/auth/elevate-admin", "POST", { code: document.getElementById("adminCodeInput").value });
+      adminElevated = true; document.getElementById("adminGate").style.display="none"; document.getElementById("adminBody").style.display="block";
+      await window.loadAdminOverview();
+    };
+    document.getElementById("loginPhoneBtn").onclick = async () => {
+      const d = await apiCall("/api/auth/login", "POST", { login: document.getElementById("loginPhone").value, password: document.getElementById("loginPhonePass").value, persistCookie: true });
+      currentUser = d.user; isOwnerAccount = d.isOwner; adminElevated = d.adminElevated; closeModal("authModal"); await syncFromServer();
+    };
+    document.getElementById("loginEmailBtn").onclick = async () => {
+      const d = await apiCall("/api/auth/login", "POST", { login: document.getElementById("loginEmail").value, password: document.getElementById("loginEmailPass").value, persistCookie: true });
+      currentUser = d.user; isOwnerAccount = d.isOwner; adminElevated = d.adminElevated; closeModal("authModal"); await syncFromServer();
+    };
+    document.getElementById("checkoutBtn").onclick = async () => {
+      const d = await apiCall("/api/orders", "POST", {});
+      cart = []; updateAuthUI(); renderCart(); closeModal("cartModal"); showToast(`Заказ ${d.order.id} оформлен`);
+    };
+    syncFromServer();
+  </script>
+<script>
+  (() => {
+    const authModalCard = document.querySelector("#authModal .modal-card");
+    if (authModalCard && !document.getElementById("authRegisterPane")) {
+      const tabsBar = authModalCard.querySelector(".tabs-bar");
+      const regTab = document.createElement("button");
+      regTab.type = "button";
+      regTab.className = "tab-btn";
+      regTab.dataset.authMode = "register";
+      regTab.textContent = "Регистрация (коды)";
+      tabsBar.appendChild(regTab);
+
+      const regPane = document.createElement("div");
+      regPane.id = "authRegisterPane";
+      regPane.style.display = "none";
+      regPane.innerHTML = `
+        <div style="display:grid;gap:10px;margin-bottom:10px;">
+          <div><label class="field-label">Имя / ФИО *</label><input id="regName" class="field-input" placeholder="Иван Иванов"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label class="field-label">Телефон *</label><input id="regPhone" class="field-input" type="tel" placeholder="+79990000000"></div>
+            <div><label class="field-label">Email *</label><input id="regEmail" class="field-input" type="email" placeholder="you@mail.ru"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label class="field-label">Дата рождения *</label><input id="regBirth" class="field-input" placeholder="12.05.1998"></div>
+            <div><label class="field-label">Город *</label><input id="regCity" class="field-input" placeholder="Москва"></div>
+          </div>
+          <div><label class="field-label">Пароль (от 6 символов) *</label><input id="regPass" class="field-input" type="password" placeholder="••••••"></div>
+          <button type="button" id="regSendCodesBtn" class="btn-secondary" style="width:100%;">Отправить коды (SMS + Email)</button>
+          <div id="regCodesWrap" style="display:none;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label class="field-label">Код из SMS</label><input id="regPhoneCode" class="field-input" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+            <div><label class="field-label">Код из письма</label><input id="regEmailCode" class="field-input" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+          </div>
+          <div id="regDevHint" style="font-size:0.78rem;color:var(--status-in-stock);"></div>
+          <div id="regError" style="font-size:0.82rem;color:var(--error-color);min-height:18px;"></div>
+          <button type="button" id="regSubmitBtn" class="btn-primary" style="width:100%;">Завершить регистрацию</button>
+        </div>
+      `;
+      authModalCard.appendChild(regPane);
+
+      let challengeId = null;
+      const syncTabs = (mode) => {
+        tabsBar.querySelectorAll("[data-auth-mode]").forEach(b => b.classList.toggle("active", b.dataset.authMode === mode));
+        document.getElementById("authPhonePane").style.display = mode === "phone" ? "block" : "none";
+        document.getElementById("authEmailPane").style.display = mode === "email" ? "block" : "none";
+        regPane.style.display = mode === "register" ? "block" : "none";
+      };
+      tabsBar.querySelectorAll("[data-auth-mode]").forEach(btn => {
+        btn.addEventListener("click", () => syncTabs(btn.dataset.authMode));
+      });
+
+      document.getElementById("regSendCodesBtn").addEventListener("click", async () => {
+        const err = document.getElementById("regError");
+        const hint = document.getElementById("regDevHint");
+        err.textContent = "";
+        hint.textContent = "";
+        try {
+          const data = await apiCall("/api/auth/send-codes", "POST", {
+            phone: document.getElementById("regPhone").value.trim(),
+            email: document.getElementById("regEmail").value.trim()
+          });
+          challengeId = data.challengeId;
+          document.getElementById("regCodesWrap").style.display = "grid";
+          if (data.devCodes) {
+            hint.textContent = `Тестовые коды (шлюзы не заданы): SMS ${data.devCodes.phoneCode}, Email ${data.devCodes.emailCode}`;
+          } else {
+            showToast("Коды отправлены на телефон и почту");
+          }
+        } catch (e) {
+          err.textContent = e.message;
+        }
+      });
+
+      document.getElementById("regSubmitBtn").addEventListener("click", async () => {
+        const err = document.getElementById("regError");
+        err.textContent = "";
+        try {
+          const data = await apiCall("/api/auth/register", "POST", {
+            challengeId,
+            name: document.getElementById("regName").value.trim(),
+            phone: document.getElementById("regPhone").value.trim(),
+            email: document.getElementById("regEmail").value.trim(),
+            birthDate: document.getElementById("regBirth").value.trim(),
+            city: document.getElementById("regCity").value.trim(),
+            password: document.getElementById("regPass").value,
+            phoneCode: document.getElementById("regPhoneCode").value.trim(),
+            emailCode: document.getElementById("regEmailCode").value.trim(),
+            persistCookie: cookiesAccepted()
+          });
+          currentUser = data.user;
+          isOwnerAccount = Boolean(data.isOwner);
+          adminElevated = Boolean(data.adminElevated);
+          updateAuthUI();
+          closeModal("authModal");
+          showToast(`Аккаунт создан: ${currentUser.name}`);
+          await syncFromServer();
+        } catch (e) {
+          err.textContent = e.message;
+        }
+      });
+    }
+
+    const origLoadAdminOverview = window.loadAdminOverview;
+    if (typeof origLoadAdminOverview === "function") {
+      window.loadAdminOverview = async function() {
+        await origLoadAdminOverview();
+        const renderOrderCardWithProfile = (o, isDone) => {
+          const up = o.userProfile || {};
+          const itemsText = Array.isArray(o.items) && o.items.length
+            ? o.items.map(i => `${i.name} ×${i.qty}`).join(", ")
+            : "Состав не указан";
+          return `
+            <div class="panel-box" style="margin-bottom:0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <div style="font-weight:700;">${o.id} • ${o.fio} (${o.city || up.city || ""})</div>
+                <div style="font-size:0.82rem;color:var(--text-muted);">${o.phone} • ${up.email || ""} • ${o.tg} • ${o.address} • ${o.createdAt}</div>
+                <div style="font-size:0.82rem;color:var(--steel-light);margin-top:4px;">Товары: ${itemsText}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <strong>${Number(o.total).toLocaleString("ru-RU")} ₽</strong>
+                <button type="button" class="btn-secondary" style="min-height:34px;" onclick="toggleOrderStatus('${o.id}', '${isDone ? "active" : "completed"}')">
+                  ${isDone ? "Вернуть в актуальные" : "Завершить"}
+                </button>
+              </div>
+            </div>`;
+        };
+        const active = adminOrdersCache.filter(o => o.status !== "completed");
+        const completed = adminOrdersCache.filter(o => o.status === "completed");
+        document.getElementById("adminActiveOrders").innerHTML = active.length ? active.map(o => renderOrderCardWithProfile(o, false)).join("") : `<p style="color:var(--text-muted);">Нет актуальных заказов.</p>`;
+        document.getElementById("adminCompletedOrders").innerHTML = completed.length ? completed.map(o => renderOrderCardWithProfile(o, true)).join("") : `<p style="color:var(--text-muted);">Нет завершённых заказов.</p>`;
+      };
+    }
+  })();
+</script>
+</body>
+</html>
